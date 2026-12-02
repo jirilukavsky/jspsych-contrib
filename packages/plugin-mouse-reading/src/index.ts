@@ -29,7 +29,6 @@ const info = <const>{
     /** Presented text. Each string in the array will become a separate line of text. */
     text_lines: {
       type: ParameterType.STRING,
-      default: [""],
       array: true,
     },
     /** Diameter of the circular aperture,
@@ -110,7 +109,8 @@ const info = <const>{
     },
     /** Text rendering option, one of "auto", "optimizeSpeed", "optimizeLegibility", "geometricPrecision" */
     text_rendering: {
-      type: ParameterType.STRING,
+      type: ParameterType.SELECT,
+      options: ["auto", "optimizeSpeed", "optimizeLegibility", "geometricPrecision"],
       default: "auto",
     },
     /** Blur extent of the stimulus text in pixels. */
@@ -163,10 +163,13 @@ const info = <const>{
       type: ParameterType.STRING,
       default: "white",
     },
-    /** Aperture colour */
+    /** The canvas or background colour shown within the aperture.
+     * The default value (null) represents canvas_colour.
+     * In this case the aperture differs onlůy in the blur level, not in colour.
+     */
     aperture_colour: {
       type: ParameterType.STRING,
-      default: "white",
+      default: null,
     },
     /** Take advantage of HiDPI displays.
      * Leaving it at the default gives sharp text on every screen.
@@ -254,7 +257,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     const canvasHeight = trial.canvas_size[0];
     const canvasWidth = trial.canvas_size[1];
     const canvasColour = trial.canvas_colour;
-    const apertureColour = trial.aperture_colour;
+    const apertureColour = trial.aperture_colour ?? trial.canvas_colour;
     const pixelRatio = trial.pixel_ratio ?? window.devicePixelRatio ?? 1;
     // mask size
     const maskWidth = apertureWidth + apertureBlur * 2;
