@@ -203,3 +203,18 @@ export function createSimulatedMouseDataAlongLine(
   points.push({ x: x2, y: y2, t: startTime + duration });
   return points;
 }
+
+/**
+ * Resolve when the font used for `font` (a CSS font shorthand) is ready for `text`.
+ * Never rejects and never hangs: it gives up after `timeoutMs` and lets the trial go on.
+ */
+export async function waitForFont(font: string, text: string, timeoutMs = 3000): Promise<boolean> {
+  if (typeof document === "undefined" || !document.fonts?.load) return true; // jsdom, old browsers
+  try {
+    const loaded = document.fonts.load(font, text).then(() => true);
+    const timeout = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), timeoutMs));
+    return await Promise.race([loaded, timeout]);
+  } catch {
+    return false; // invalid font string, etc.
+  }
+}

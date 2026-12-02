@@ -5,10 +5,6 @@ import jsPsychMouseReading from ".";
 
 jest.useFakeTimers();
 
-if (!CanvasRenderingContext2D.prototype.roundRect) {
-  CanvasRenderingContext2D.prototype.roundRect = function () {};
-}
-
 describe("mouse-reading plugin", () => {
   test("should load", async () => {
     jest.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue({
@@ -27,7 +23,7 @@ describe("mouse-reading plugin", () => {
         type: jsPsychMouseReading,
         text_lines: ["The quick brown fox"],
         text_offset: [50, 50],
-        aperture_shape: "roundrectangular",
+        aperture_shape: "rectangular",
         aperture_width: 60,
         aperture_height: 30,
         aperture_blur: 2, // try 10 for smoother transition
@@ -37,7 +33,7 @@ describe("mouse-reading plugin", () => {
         font_size: "28px",
         font_colour: "black",
         canvas_colour: "#EEEEEE",
-        aperture_colour: "pink", //"#FFFFFF",
+        aperture_colour: "pink",
         store_image_data: false,
       },
     ]);
@@ -71,6 +67,7 @@ describe("mouse-reading simulation", () => {
       ],
       "data-only"
     );
+    await jest.advanceTimersByTimeAsync(0); // lets the waitForFont promise resolve under fake timers
     await expectFinished();
 
     const data = getData().values()[0];

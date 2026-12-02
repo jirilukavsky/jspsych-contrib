@@ -7,6 +7,7 @@ import {
   createSimulatedMouseDataAlongLine,
   findWordBoundaries,
   saveCanvas,
+  waitForFont,
   wordCoordinates,
 } from "./utils";
 
@@ -567,18 +568,27 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     }
 
     // start trial
-    wordBoxes = this.measureText(ctxShown, trial);
-    const lastWord = wordBoxes.at(-1)?.at(-1);
-    stopButtonX = lastWord.right + stopOffsetX;
-    stopButtonY = lastWord.baseline - stopOffsetY;
+    const begin = () => {
+      wordBoxes = this.measureText(ctxShown, trial);
+      const lastWord = wordBoxes.flat().at(-1);
+      stopButtonX = lastWord.right + stopOffsetX;
+      stopButtonY = lastWord.baseline - stopOffsetY;
 
-    setupGraphics();
+      setupGraphics();
 
-    timeZero = performance.now();
-    activateStartButton();
-    animateMouseMotion();
-    document.addEventListener("mousemove", onMove, false);
-    document.addEventListener("mousedown", onMouseDown, false);
+      timeZero = performance.now();
+      activateStartButton();
+      animateMouseMotion();
+      document.addEventListener("mousemove", onMove, false);
+      document.addEventListener("mousedown", onMouseDown, false);
+    };
+
+    waitForFont(textFont, trial.text_lines.join(" ")).then((ok) => {
+      if (!ok)
+        console.warn(`Font "${textFont}" did not load in time; word boxes may be inaccurate.`);
+      begin();
+    });
+
     // no more code to run within trial
     // only function definitions are below
 
@@ -754,7 +764,8 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     };
     return trial_data;
   }
-  private simulate_data_only(trial: TrialType<Info>, simulation_options) {
+  private async simulate_data_only(trial: TrialType<Info>, simulation_options) {
+    await waitForFont(textFontFromProperties(trial), trial.text_lines.join(" "));
     const data = this.create_simulation_data(trial, simulation_options);
 
     this.jsPsych.finishTrial(data);
