@@ -84,13 +84,13 @@ export function wordCoordinates(
 ): WordBox {
   let coords = {
     word: word,
-    left: offX,
-    right: offX + measures.width,
-    width: measures.width,
-    height: measures.fontBoundingBoxAscent + measures.fontBoundingBoxDescent,
-    baseline: offY,
-    top: offY - measures.fontBoundingBoxAscent,
-    bottom: offY + measures.fontBoundingBoxDescent,
+    left: roundToOneDecimal(offX),
+    right: roundToOneDecimal(offX + measures.width),
+    width: roundToOneDecimal(measures.width),
+    height: roundToOneDecimal(measures.fontBoundingBoxAscent + measures.fontBoundingBoxDescent),
+    baseline: roundToOneDecimal(offY),
+    top: roundToOneDecimal(offY - measures.fontBoundingBoxAscent),
+    bottom: roundToOneDecimal(offY + measures.fontBoundingBoxDescent),
   };
   return coords;
 }
@@ -222,4 +222,25 @@ export async function waitForFont(font: string, text: string, timeoutMs = 3000):
   } catch {
     return false; // invalid font string, etc.
   }
+}
+
+/**
+ * Round a number to one decimal place.
+ *
+ * Halves are rounded towards positive infinity (`Math.round` behaviour), so
+ * `0.25` becomes `0.3` and `-0.25` becomes `-0.2`. Because of binary floating
+ * point, a few values such as `1.45` are stored slightly below the decimal
+ * value and round down. `-0` is returned as `0`. Non-finite values
+ * (`NaN`, `Infinity`) are returned unchanged.
+ *
+ * @param value - The number to round.
+ * @returns The value rounded to one decimal place.
+ *
+ * @example
+ * roundToOneDecimal(3.14159); // 3.1
+ * roundToOneDecimal(2.96); // 3
+ */
+export function roundToOneDecimal(value: number): number {
+  const rounded = Math.round(value * 10) / 10;
+  return rounded === 0 ? 0 : rounded; // turns -0 into 0
 }

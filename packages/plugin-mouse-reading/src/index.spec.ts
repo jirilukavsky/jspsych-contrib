@@ -1,6 +1,6 @@
 import { simulateTimeline, startTimeline } from "@jspsych/test-utils";
 
-import { findWordBoundaries } from "./utils";
+import { findWordBoundaries, roundToOneDecimal } from "./utils";
 import jsPsychMouseReading from ".";
 
 jest.useFakeTimers();
@@ -160,5 +160,23 @@ describe("findWordBoundaries", () => {
     const s = " quick  brown fox ";
     const { start, end } = findWordBoundaries(s);
     expect(start.map((st, i) => s.slice(st, end[i]))).toEqual(["quick", "brown", "fox"]);
+  });
+});
+
+describe("roundToOneDecimal", () => {
+  test("rounds to one decimal place", () => {
+    expect(roundToOneDecimal(3.14159)).toBe(3.1);
+    expect(roundToOneDecimal(2.96)).toBe(3);
+    expect(roundToOneDecimal(7)).toBe(7);
+  });
+
+  test("handles negative numbers and negative zero", () => {
+    expect(roundToOneDecimal(-3.14159)).toBe(-3.1);
+    expect(Object.is(roundToOneDecimal(-0.04), 0)).toBe(true);
+  });
+
+  test("leaves non-finite values unchanged", () => {
+    expect(roundToOneDecimal(NaN)).toBeNaN();
+    expect(roundToOneDecimal(Infinity)).toBe(Infinity);
   });
 });
