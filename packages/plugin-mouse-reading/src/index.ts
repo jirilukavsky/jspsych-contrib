@@ -561,6 +561,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
           redraw = true;
           startTime = performance.now();
           logMouseEvent(lastX, lastY, startTime);
+          canvasShown.style.cursor = "none";
           activateStopButton();
         } else {
           // already collecting data, stop clicked
