@@ -223,23 +223,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
 
   trial(display_element: HTMLElement, trial: TrialType<Info>) {
     // checks ------------------------------------------------------------
-    // value checks
-    if (trial.aperture_blur < 0) {
-      throw new Error("The aperture_blur cannot be negative.");
-    }
-    if (trial.text_lines.length == 0) {
-      throw new Error("The text_lines cannot be empty array.");
-    }
-    if (trial.text_lines[0].length == 0) {
-      throw new Error("The text_lines values cannot be empty text.");
-    }
-    if (trial.canvas_size.length != 2) {
-      throw new Error("The canvas_size must have two elements: [height, width]");
-    }
-    if (trial.button_offset.length != 2 && trial.button_offset.length != 4) {
-      throw new Error("The button_offset should have 2 or 4 elements.");
-    }
-
+    this.validateTrial(trial);
     // parameters, variables, data ---------------------------------------
     // aperture
     let redraw = true;
@@ -661,6 +645,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     simulation_options: any,
     load_callback: () => void
   ) {
+    this.validateTrial(trial);
     if (simulation_mode == "data-only") {
       load_callback();
       this.simulate_data_only(trial, simulation_options);
@@ -670,6 +655,26 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     }
   }
 
+  private validateTrial(trial: TrialType<Info>) {
+    if (trial.aperture_blur < 0) {
+      throw new Error("The aperture_blur cannot be negative.");
+    }
+    if (trial.text_lines.length == 0) {
+      throw new Error("The text_lines cannot be empty array.");
+    }
+    if (trial.text_lines[0].length == 0) {
+      throw new Error("The text_lines values cannot be empty text.");
+    }
+    if (trial.text_lines.at(-1).trim().length === 0) {
+      throw new Error("The last line of text_lines must contain at least one word.");
+    }
+    if (trial.canvas_size.length != 2) {
+      throw new Error("The canvas_size must have two elements: [height, width]");
+    }
+    if (trial.button_offset.length != 2 && trial.button_offset.length != 4) {
+      throw new Error("The button_offset should have 2 or 4 elements.");
+    }
+  }
   private create_simulated_mouse_data(
     px: number[],
     py: number[],

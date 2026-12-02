@@ -5,22 +5,58 @@ import jsPsychMouseReading from ".";
 
 jest.useFakeTimers();
 
+if (!CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function () {};
+}
+
 describe("mouse-reading plugin", () => {
   test("should load", async () => {
+    jest.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 500,
+      bottom: 240,
+      x: 0,
+      y: 0,
+      width: 500,
+      height: 240,
+      toJSON: () => ({}),
+    });
     const { expectFinished, getHTML, getData, displayElement, jsPsych } = await startTimeline([
       {
         type: jsPsychMouseReading,
-        text_lines: ["A very short text."],
+        text_lines: ["The quick brown fox"],
+        text_offset: [50, 50],
+        aperture_shape: "roundrectangular",
+        aperture_width: 60,
+        aperture_height: 30,
+        aperture_blur: 2, // try 10 for smoother transition
+        button_offset: [30, 10],
+        button_size: 40,
+        font_family: "Times New Roman",
+        font_size: "28px",
+        font_colour: "black",
+        canvas_colour: "#EEEEEE",
+        aperture_colour: "pink", //"#FFFFFF",
+        store_image_data: false,
       },
     ]);
+    const width = "The quick brown fox".length; // what the canvas mock returns
+    const startButton = [50 - 30, 50 - 10];
+    const stopButton = [50 + width + 30, 50 - 10];
 
-    // minimal version
-    await expect(displayElement.querySelector("canvas")).not.toBeNull();
-    // later I plan to add 2 simulated mouse clicks
-    // I know the offset, but the location of the stop button
-    // depends on the text length which we do not know
+    document.dispatchEvent(
+      new MouseEvent("mousedown", { clientX: startButton[0], clientY: startButton[1] })
+    );
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 60, clientY: 45 }));
+    // stop button: last word right + offset; compute from your mocked widths
+    document.dispatchEvent(
+      new MouseEvent("mousedown", { clientX: stopButton[0], clientY: stopButton[1] })
+    );
 
-    // await expectFinished();
+    await expectFinished();
+    const data = getData().values()[0];
+    expect(data.mouse_data.length).toBeGreaterThan(0);
   });
 });
 
@@ -35,17 +71,25 @@ describe("mouse-reading simulation", () => {
       ],
       "data-only"
     );
-    // TODO the test is not working now
     await expectFinished();
-    const response = getData().values()[0].response;
-    console.log(response);
-    // minimal version
-    //await expect(displayElement.querySelector("canvas")).not.toBeNull();
-    // later I plan to add 2 simulated mouse clicks
-    // I know the offset, but the location of the stop button
-    // depends on the text length which we do not know
 
-    // await expectFinished();
+    const data = getData().values()[0];
+    expect(data.word_boxes).toHaveLength(1); // one line
+    expect(data.word_boxes[0]).toHaveLength(4); // four words
+    expect(data.mouse_data.length).toBeGreaterThan(1);
+
+    // the path starts at the start button and ends at the stop button
+    const first = data.mouse_data[0];
+    const last = data.mouse_data.at(-1);
+    expect(first.t).toBe(0);
+    expect([first.x, first.y]).toEqual(data.start_button);
+    expect([last.x, last.y]).toEqual(data.stop_button);
+
+    // times increase and reading_time matches the last sample
+    for (let i = 1; i < data.mouse_data.length; i++) {
+      expect(data.mouse_data[i].t).toBeGreaterThan(data.mouse_data[i - 1].t);
+    }
+    expect(data.reading_time).toBe(last.t);
   });
 });
 

@@ -111,7 +111,6 @@ export function wordCoordinates(
  * @example
  * saveCanvas(canvas, "mouse-reading-trial-1.png");
  */
-
 export function saveCanvas(canvas: HTMLCanvasElement, filename: string) {
   const dataURL = canvas.toDataURL("image/png");
   const link = document.createElement("a");
@@ -171,7 +170,7 @@ export function canvasMousePos(e: MouseEvent, canvas: HTMLCanvasElement): { x: n
  * @throws If `speed` or `frame` is not a positive number.
  *
  * @example
- * create_simulated_mouse_data_along_line(0, 0, 100, 0, 100, 10, 0);
+ * createSimulatedMouseDataAlongLine(0, 0, 100, 0, 100, 10, 0);
  * // 11 samples: { x: 0, y: 0, t: 0 }, { x: 10, y: 0, t: 100 }, ... { x: 100, y: 0, t: 1000 }
  */
 export function createSimulatedMouseDataAlongLine(
