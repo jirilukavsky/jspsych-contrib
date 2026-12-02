@@ -546,6 +546,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       }
     }
     function onMouseDown(event: MouseEvent) {
+      if (event.button !== 0) return; // left button only
       let e = canvasMousePos(event, canvasShown);
       let dx = e.x - activeButtonX;
       let dy = e.y - activeButtonY;
@@ -559,12 +560,17 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
           waitingForStart = false;
           redraw = true;
           startTime = performance.now();
+          logMouseEvent(lastX, lastY, startTime);
           activateStopButton();
         } else {
           // already collecting data, stop clicked
+          logMouseEvent(Math.round(e.x), Math.round(e.y), performance.now());
           end_trial();
         }
       }
+    }
+    function preventContextMenu(event: Event) {
+      event.preventDefault();
     }
 
     // start trial
@@ -581,6 +587,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       animateMouseMotion();
       document.addEventListener("mousemove", onMove, false);
       document.addEventListener("mousedown", onMouseDown, false);
+      canvasShown.addEventListener("contextmenu", preventContextMenu, false);
     };
 
     waitForFont(textFont, trial.text_lines.join(" ")).then((ok) => {
@@ -609,6 +616,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       window.cancelAnimationFrame(frameRequestID);
       document.removeEventListener("mousemove", onMove, false);
       document.removeEventListener("mousedown", onMouseDown, false);
+      canvasShown.removeEventListener("contextmenu", preventContextMenu, false);
       display_element.innerHTML = "";
 
       // end trial
