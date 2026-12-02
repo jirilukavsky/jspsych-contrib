@@ -2,8 +2,10 @@ import { JsPsych, JsPsychPlugin, ParameterType, TrialType } from "jspsych";
 
 import { version } from "../package.json";
 import {
+  MouseSample,
   WordBox,
   canvasMousePos,
+  computeButtonPositions,
   createSimulatedMouseDataAlongLine,
   findWordBoundaries,
   saveCanvas,
@@ -268,16 +270,10 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     const textOffsetY = trial.text_offset[1];
     let textFont = textFontFromProperties(trial);
     // button placement
-    const startOffsetX = trial.button_offset[0];
-    const startOffsetY = trial.button_offset[1];
-    const stopOffsetX =
-      trial.button_offset.length == 2 ? trial.button_offset[0] : trial.button_offset[2];
-    const stopOffsetY =
-      trial.button_offset.length == 2 ? trial.button_offset[1] : trial.button_offset[3];
     const buttonRadius = trial.button_size / 2;
     const cursorDistance = trial.cursor_distance;
-    const startButtonX = textOffsetX - startOffsetX;
-    const startButtonY = textOffsetY - startOffsetY;
+    let startButtonX = 0;
+    let startButtonY = 0;
     let stopButtonX = 0;
     let stopButtonY = 0;
 
@@ -289,9 +285,9 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     const hideCursor = true;
     // other data
     let frameRequestID: number;
-    let mouseData = [];
+    let mouseData: MouseSample[] = [];
     let jsPsych = this.jsPsych;
-    let wordBoxes = [];
+    let wordBoxes: WordBox[][] = [];
     const showSegmentation = trial.show_segmentation;
     const storeImageData = trial.store_image_data;
     let imageData = "";
@@ -523,32 +519,35 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
         cy = Math.round(e.y);
       if (cx == lastX && cy == lastY) {
         // no move after rounding coordinates
-      } else {
-        // the cursor moved
-        if (!waitingForStart) {
-          // we are in the mouse-reading phase of the experiment
-          logMouseEvent(cx, cy, performance.now() - startTime);
-        }
-        if (insideCanvas(cx, cy)) {
-          // mouse affects canvas (inside or just beyond the boundary)
-          redraw = true;
-        } else {
-          // mouse too far away, redraw only if just left
-          redraw = redraw || insideCanvas(lastX, lastY);
-        }
-        lastX = cx;
-        lastY = cy;
+        return;
+      }
+      // the cursor moved
+      if (waitingForStart) {
+        // nothing to do here, waiting for click
+        return;
+      }
+      // we are in the mouse-reading phase of the experiment
+      logMouseEvent(cx, cy, performance.now() - startTime);
 
-        if (!waitingForStart && hideCursor) {
-          // check button distance for cursor hiding
-          let dx = cx - activeButtonX;
-          let dy = cy - activeButtonY;
-          let dd = Math.sqrt(dx * dx + dy * dy);
-          if (dd < cursorDistance) {
-            canvasShown.style.cursor = "pointer";
-          } else {
-            canvasShown.style.cursor = "none";
-          }
+      if (insideCanvas(cx, cy)) {
+        // mouse affects canvas (inside or just beyond the boundary)
+        redraw = true;
+      } else {
+        // mouse too far away, redraw only if just left
+        redraw = redraw || insideCanvas(lastX, lastY);
+      }
+      lastX = cx;
+      lastY = cy;
+
+      if (!waitingForStart && hideCursor) {
+        // check button distance for cursor hiding
+        let dx = cx - activeButtonX;
+        let dy = cy - activeButtonY;
+        let dd = Math.sqrt(dx * dx + dy * dy);
+        if (dd < cursorDistance) {
+          canvasShown.style.cursor = "pointer";
+        } else {
+          canvasShown.style.cursor = "none";
         }
       }
     }
@@ -568,7 +567,9 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
           redraw = true;
           startTime = performance.now();
           logMouseEvent(lastX, lastY, 0);
-          canvasShown.style.cursor = "none";
+          if (hideCursor) {
+            canvasShown.style.cursor = "none";
+          }
           activateStopButton();
         } else {
           // already collecting data, stop clicked
@@ -585,8 +586,12 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     const begin = () => {
       wordBoxes = this.measureText(ctxShown, trial);
       const lastWord = wordBoxes.flat().at(-1);
-      stopButtonX = lastWord.right + stopOffsetX;
-      stopButtonY = lastWord.baseline - stopOffsetY;
+      if (!lastWord) {
+        throw new Error("The last line of text_lines must contain at least one word.");
+      }
+      const buttonPositions = computeButtonPositions(wordBoxes, trial);
+      [startButtonX, startButtonY] = buttonPositions.start;
+      [stopButtonX, stopButtonY] = buttonPositions.stop;
 
       setupGraphics();
 
@@ -638,7 +643,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     const lines = itrial.text_lines as string[];
     let x = itrial.text_offset[0];
     let y = itrial.text_offset[1];
-    let allWordBoxes = [];
+    let allWordBoxes: WordBox[][] = [];
 
     // setup text
     ctx.font = textFontFromProperties(itrial);
@@ -651,7 +656,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       let boundaries = findWordBoundaries(l);
       let wordStarts = boundaries.start;
       let wordEnds = boundaries.end;
-      let wordBoxesOnLine = [];
+      let wordBoxesOnLine: WordBox[] = [];
       for (let w = 0; w < wordStarts.length; w++) {
         let textBefore = l.slice(0, wordStarts[w]);
         let textWord = l.slice(wordStarts[w], wordEnds[w]);
@@ -707,9 +712,9 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     py: number[],
     speed: number,
     framerate: number
-  ) {
+  ): MouseSample[] {
     // eventRecord = { x: x, y: y, t: timestamp };
-    let data = [];
+    let data: MouseSample[] = [];
     let startTime = 0;
     for (let p = 0; p < px.length - 1; p++) {
       let line = createSimulatedMouseDataAlongLine(
@@ -722,9 +727,9 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
         startTime
       );
       if (data.length == 0) {
-        data = [...data, ...line];
+        data.push(...line);
       } else {
-        data = [...data, ...line.slice(1)];
+        data.push(...line.slice(1));
       }
       startTime = line.at(-1).t;
     }
@@ -738,14 +743,9 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     const wordBoxes = this.measureText(canvas.getContext("2d"), trial);
     // buttons
     const lastWord = wordBoxes.at(-1)?.at(-1);
-    const stopOffsetX =
-      trial.button_offset.length == 2 ? trial.button_offset[0] : trial.button_offset[2];
-    const stopOffsetY =
-      trial.button_offset.length == 2 ? trial.button_offset[1] : trial.button_offset[3];
-    const startButtonX = trial.text_offset[0] - trial.button_offset[0];
-    const startButtonY = trial.text_offset[1] - trial.button_offset[1];
-    const stopButtonX = lastWord.right + stopOffsetX;
-    const stopButtonY = lastWord.baseline - stopOffsetY;
+    const buttonPositions = computeButtonPositions(wordBoxes, trial);
+    const [startButtonX, startButtonY] = buttonPositions.start;
+    const [stopButtonX, stopButtonY] = buttonPositions.stop;
 
     // reading trajectory
     let pointsX = [],

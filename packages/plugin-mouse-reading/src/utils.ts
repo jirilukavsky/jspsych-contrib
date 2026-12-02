@@ -49,6 +49,12 @@ export interface WordBox {
   bottom: number;
 }
 
+export interface MouseSample {
+  x: number;
+  y: number;
+  t: number;
+}
+
 /**
  * Compute the bounding box of a word drawn on the canvas.
  *
@@ -186,7 +192,7 @@ export function createSimulatedMouseDataAlongLine(
   speed: number, // pixels per second
   frame: number, // samples per second
   startTime: number // ms
-): { x: number; y: number; t: number }[] {
+): MouseSample[] {
   if (!(speed > 0) || !(frame > 0)) {
     throw new Error("speed and frame must be positive numbers.");
   }
@@ -197,7 +203,7 @@ export function createSimulatedMouseDataAlongLine(
 
   const duration = (distance / speed) * 1000; // ms
   const dt = 1000 / frame; // ms between samples
-  const points: { x: number; y: number; t: number }[] = [];
+  const points: MouseSample[] = [];
 
   // samples strictly before the end, spaced dt apart
   for (let i = 0; i * dt < duration; i++) {
@@ -243,4 +249,47 @@ export async function waitForFont(font: string, text: string, timeoutMs = 3000):
 export function roundToOneDecimal(value: number): number {
   const rounded = Math.round(value * 10) / 10;
   return rounded === 0 ? 0 : rounded; // turns -0 into 0
+}
+
+/** The `[x, y]` position of a button centre, in canvas (CSS) pixels. */
+export type Point = [number, number];
+
+/** The parts of the trial parameters needed to place the buttons. */
+export interface ButtonLayoutParams {
+  text_offset?: readonly number[];
+  button_offset?: readonly number[];
+}
+
+export interface ButtonPositions {
+  start: Point;
+  stop: Point;
+}
+
+/**
+ * Compute the centres of the start and stop buttons.
+ *
+ * The start button is placed relative to the text origin (`text_offset`), the
+ * stop button relative to the end of the last word on the last line that has one.
+ * `button_offset` has 2 elements (shared by both buttons) or 4 elements
+ * (`[startX, startY, stopX, stopY]`).
+ *
+ * @param wordBoxes - Word boxes per line, as returned by the text measurement.
+ * @param trial - Trial parameters with `text_offset` and `button_offset`.
+ * @returns The `start` and `stop` button centres in canvas pixels.
+ * @throws If there are no words.
+ */
+export function computeButtonPositions(
+  wordBoxes: WordBox[][],
+  trial: ButtonLayoutParams
+): ButtonPositions {
+  const lastWord = wordBoxes.flat().at(-1);
+  if (!lastWord) throw new Error("The text_lines must contain at least one word.");
+  const textOffset = trial.text_offset ?? [0, 0];
+  const buttonOffset = trial.button_offset ?? [0, 0];
+  const [sx, sy, ex, ey] =
+    buttonOffset.length === 2 ? [...buttonOffset, ...buttonOffset] : buttonOffset;
+  return {
+    start: [textOffset[0] - sx, textOffset[1] - sy],
+    stop: [lastWord.right + ex, lastWord.baseline - ey],
+  };
 }
