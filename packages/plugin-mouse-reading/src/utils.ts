@@ -130,6 +130,7 @@ export function saveCanvas(canvas: HTMLCanvasElement, filename: string) {
  *
  * @param e - The mouse event, from any element or from `document`.
  * @param canvas - The canvas whose coordinate system to use.
+ * @param pixelRatio - The device pixel ratio coefficient (default 1).
  * @returns The position `{ x, y }` in canvas pixels. Values fall outside
  *   `[0, canvas.width]` and `[0, canvas.height]` if the pointer is outside the canvas.
  *
@@ -138,11 +139,15 @@ export function saveCanvas(canvas: HTMLCanvasElement, filename: string) {
  *   const { x, y } = canvasMousePos(e, canvas);
  * });
  */
-export function canvasMousePos(e: MouseEvent, canvas: HTMLCanvasElement): { x: number; y: number } {
+export function canvasMousePos(
+  e: MouseEvent,
+  canvas: HTMLCanvasElement,
+  pixelRatio = 1
+): { x: number; y: number } {
   const r = canvas.getBoundingClientRect();
   return {
-    x: (e.clientX - r.left) * (canvas.width / r.width),
-    y: (e.clientY - r.top) * (canvas.height / r.height),
+    x: (e.clientX - r.left) * (canvas.width / pixelRatio / r.width),
+    y: (e.clientY - r.top) * (canvas.height / pixelRatio / r.height),
   };
 }
 

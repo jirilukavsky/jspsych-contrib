@@ -56,6 +56,50 @@ describe("mouse-reading plugin", () => {
   });
 });
 
+describe("mouse-reading pixel ratio", () => {
+  test("scales canvas pixels but keeps CSS size and logged coordinates", async () => {
+    jest.spyOn(HTMLCanvasElement.prototype, "getBoundingClientRect").mockReturnValue({
+      left: 0,
+      top: 0,
+      right: 500,
+      bottom: 240,
+      x: 0,
+      y: 0,
+      width: 500,
+      height: 240,
+      toJSON: () => ({}),
+    });
+    const { expectFinished, getData, displayElement } = await startTimeline([
+      {
+        type: jsPsychMouseReading,
+        text_lines: ["The quick brown fox"],
+        text_offset: [50, 50],
+        button_offset: [30, 10],
+        pixel_ratio: 2,
+      },
+    ]);
+    await jest.advanceTimersByTimeAsync(0);
+
+    const canvas = displayElement.querySelector("canvas");
+    expect(canvas.width).toBe(1000);
+    expect(canvas.height).toBe(480);
+    expect(canvas.style.width).toBe("500px");
+    expect(canvas.style.height).toBe("240px");
+
+    const width = "The quick brown fox".length; // width returned by the canvas mock
+    document.dispatchEvent(new MouseEvent("mousedown", { clientX: 20, clientY: 40 }));
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 60, clientY: 45 }));
+    document.dispatchEvent(new MouseEvent("mousedown", { clientX: 50 + width + 30, clientY: 40 }));
+
+    await expectFinished();
+    const data = getData().values()[0];
+    expect(data.pixel_ratio).toBe(2);
+    expect(data.start_button).toEqual([20, 40]);
+    // coordinates stay in CSS pixels
+    expect(data.mouse_data.some((p) => p.x === 60 && p.y === 45)).toBe(true);
+  });
+});
+
 describe("mouse-reading simulation", () => {
   test("data mode works", async () => {
     const { expectFinished, getData } = await simulateTimeline(

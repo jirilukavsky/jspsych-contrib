@@ -168,6 +168,14 @@ const info = <const>{
       type: ParameterType.STRING,
       default: "white",
     },
+    /** Take advantage of HiDPI displays.
+     * Leaving it at the default gives sharp text on every screen.
+     * Setting it to 1 gives identical rendering for every participant,
+     * which matters if you need exact reproducibility */
+    pixel_ratio: {
+      type: ParameterType.FLOAT,
+      default: null,
+    },
   },
   data: {
     /** The time when the start button was clicked, in milliseconds. */
@@ -198,7 +206,13 @@ const info = <const>{
       type: ParameterType.FLOAT,
       array: true,
     },
-    /** Optional Data URL text with the PNG of the rendered text */
+    /** Device pixel ratio used for rendering. Mouse data, word boxes and button coordinates
+     * are always in CSS pixels, independent of this value. */
+    pixel_ratio: {
+      type: ParameterType.FLOAT,
+    },
+    /** Optional Data URL text with the PNG of the rendered text.
+     * The image is in device pixels, i.e. its size is canvas_size multiplied by pixel_ratio. */
     image_data: {
       type: ParameterType.STRING,
     },
@@ -241,6 +255,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     const canvasWidth = trial.canvas_size[1];
     const canvasColour = trial.canvas_colour;
     const apertureColour = trial.aperture_colour;
+    const pixelRatio = trial.pixel_ratio ?? window.devicePixelRatio ?? 1;
     // mask size
     const maskWidth = apertureWidth + apertureBlur * 2;
     const maskHeight = apertureHeight + apertureBlur * 2;
@@ -281,39 +296,38 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     let timeZero: number; // start of the trial, as performance.now()
 
     // Create canvas
-    const stimulusElement = document.createElement("div");
-    stimulusElement.id = "jspsych-mouse-reading-stimulus";
+    function makeCanvas(cssW: number, cssH: number) {
+      const c = document.createElement("canvas");
+      c.width = Math.round(cssW * pixelRatio);
+      c.height = Math.round(cssH * pixelRatio);
+      c.style.width = `${cssW}px`; // CSS size stays logical
+      c.style.height = `${cssH}px`;
+      return c;
+    }
 
-    const canvasShown = document.createElement("canvas");
+    const canvasShown = makeCanvas(canvasWidth, canvasHeight);
     canvasShown.id = "jspsych-canvas-stimulus";
-    canvasShown.height = canvasHeight;
-    canvasShown.width = canvasWidth;
     canvasShown.style.display = "block";
 
-    const canvasBlur = document.createElement("canvas");
-    canvasBlur.height = canvasHeight;
-    canvasBlur.width = canvasWidth;
+    const canvasBlur = makeCanvas(canvasWidth, canvasHeight);
+    const canvasSharp = makeCanvas(canvasWidth, canvasHeight);
 
-    const canvasSharp = document.createElement("canvas");
-    canvasSharp.height = canvasHeight;
-    canvasSharp.width = canvasWidth;
+    const canvasMask = makeCanvas(maskWidth, maskHeight);
+    const canvasTemporary = makeCanvas(maskWidth, maskHeight);
 
-    const canvasMask = document.createElement("canvas");
-    canvasMask.height = maskHeight;
-    canvasMask.width = maskWidth;
-
-    const canvasTemporary = document.createElement("canvas");
-    canvasTemporary.height = maskHeight;
-    canvasTemporary.width = maskWidth;
-
+    const stimulusElement = document.createElement("div");
+    stimulusElement.id = "jspsych-mouse-reading-stimulus";
     stimulusElement.appendChild(canvasShown);
     display_element.appendChild(stimulusElement);
 
+    // Prepare context
     let ctxShown = canvasShown.getContext("2d"); // final canvas context
     let ctxBlur = canvasBlur.getContext("2d"); // blurred
     let ctxSharp = canvasSharp.getContext("2d"); // sharp
     let ctxMask = canvasMask.getContext("2d"); // mask
     let ctxTemporary = canvasTemporary.getContext("2d"); // temporary
+    for (const ctx of [ctxBlur, ctxSharp, ctxMask])
+      ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
     function draw_text(ctx: CanvasRenderingContext2D): void {
       const lineHeight = trial.line_height;
@@ -350,23 +364,20 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       sx: number,
       sy: number
     ): void {
+      // All compositing is done in device pixels (identity transform on these contexts),
+      // while sx, sy are in CSS pixels, so they are multiplied by pixelRatio here.
+      const mw = canvasMask.width;
+      const mh = canvasMask.height;
+      const dx = Math.round((sx - maskWidth / 2) * pixelRatio);
+      const dy = Math.round((sy - maskHeight / 2) * pixelRatio);
+
       // Clean the canvas with default colour (and default blending mode)
       ctxTemporary.globalCompositeOperation = "source-over";
       ctxTemporary.fillStyle = canvasColour;
-      ctxTemporary.fillRect(0, 0, maskWidth, maskHeight);
+      ctxTemporary.fillRect(0, 0, mw, mh);
       // Take a part of source image of the size of mask,
       // and put it on the canvas
-      ctxTemporary.drawImage(
-        source.canvas,
-        sx - maskWidth / 2,
-        sy - maskHeight / 2,
-        maskWidth,
-        maskHeight,
-        0,
-        0,
-        maskWidth,
-        maskHeight
-      );
+      ctxTemporary.drawImage(source.canvas, dx, dy, mw, mh, 0, 0, mw, mh);
 
       // Apply the mask on canvas:
       // "destination-in" keeps only the parts of the existing canvas content (the destination)
@@ -376,24 +387,14 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       ctxTemporary.drawImage(canvasMask, 0, 0);
 
       // Copies the canvas content on the destination
-      destination.drawImage(
-        ctxTemporary.canvas,
-        0,
-        0,
-        maskWidth,
-        maskHeight,
-        sx - maskWidth / 2,
-        sy - maskHeight / 2,
-        maskWidth,
-        maskHeight
-      );
+      destination.drawImage(ctxTemporary.canvas, 0, 0, mw, mh, dx, dy, mw, mh);
     }
     function setupGraphics() {
       // draw text blurred
       ctxBlur.globalCompositeOperation = "source-over";
       ctxBlur.fillStyle = canvasColour;
-      ctxBlur.fillRect(0, 0, ctxBlur.canvas.width, ctxBlur.canvas.height);
-      ctxBlur.filter = `blur(${textBlur}px)`;
+      ctxBlur.fillRect(0, 0, canvasWidth, canvasHeight);
+      ctxBlur.filter = `blur(${textBlur * pixelRatio}px)`;
       draw_text(ctxBlur);
       // the stop button is also blurred
       draw_target(ctxBlur, stopButtonX, stopButtonY, buttonRadius, "darkred");
@@ -402,7 +403,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       // draw text sharp
       ctxSharp.globalCompositeOperation = "source-over";
       ctxSharp.fillStyle = apertureColour;
-      ctxSharp.fillRect(0, 0, ctxSharp.canvas.width, ctxSharp.canvas.height);
+      ctxSharp.fillRect(0, 0, canvasWidth, canvasHeight);
       draw_text(ctxSharp);
       draw_target(ctxSharp, stopButtonX, stopButtonY, buttonRadius, "darkred");
       if (showSegmentation) {
@@ -418,7 +419,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     function prepareMaskWithShape(maskShape: string) {
       ctxMask.fillStyle = "rgba(255,255,255,0)";
       ctxMask.fillRect(0, 0, maskWidth, maskHeight);
-      ctxMask.filter = `blur(${apertureBlur}px)`;
+      ctxMask.filter = `blur(${apertureBlur * pixelRatio}px)`;
       ctxMask.fillStyle = "rgba(255,255,255,1)";
 
       // draw mask
@@ -467,9 +468,12 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       function animate() {
         if (redraw) {
           ctxShown.fillStyle = canvasColour;
-          ctxShown.fillRect(0, 0, canvasWidth, canvasHeight);
+          ctxShown.fillRect(0, 0, canvasShown.width, canvasShown.height);
           if (waitingForStart) {
+            ctxShown.save();
+            ctxShown.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
             draw_target(ctxShown, startButtonX, startButtonY, buttonRadius, "green");
+            ctxShown.restore();
           } else {
             ctxShown.drawImage(ctxBlur.canvas, 0, 0);
             drawImageUsingMask(ctxSharp, ctxShown, lastX, lastY);
@@ -511,7 +515,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       return result;
     }
     function onMove(event: MouseEvent) {
-      let e = canvasMousePos(event, canvasShown);
+      let e = canvasMousePos(event, canvasShown, pixelRatio);
       let cx = Math.round(e.x),
         cy = Math.round(e.y);
       if (cx == lastX && cy == lastY) {
@@ -547,7 +551,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     }
     function onMouseDown(event: MouseEvent) {
       if (event.button !== 0) return; // left button only
-      let e = canvasMousePos(event, canvasShown);
+      let e = canvasMousePos(event, canvasShown, pixelRatio);
       let dx = e.x - activeButtonX;
       let dy = e.y - activeButtonY;
       let dd = Math.sqrt(dx * dx + dy * dy);
@@ -560,12 +564,12 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
           waitingForStart = false;
           redraw = true;
           startTime = performance.now();
-          logMouseEvent(lastX, lastY, startTime);
+          logMouseEvent(lastX, lastY, 0);
           canvasShown.style.cursor = "none";
           activateStopButton();
         } else {
           // already collecting data, stop clicked
-          logMouseEvent(Math.round(e.x), Math.round(e.y), performance.now());
+          logMouseEvent(Math.round(e.x), Math.round(e.y), performance.now() - startTime);
           end_trial();
         }
       }
@@ -612,6 +616,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
         reading_time: stopTime - startTime,
         start_button: [startButtonX, startButtonY],
         stop_button: [stopButtonX, stopButtonY],
+        pixel_ratio: pixelRatio,
       };
 
       window.cancelAnimationFrame(frameRequestID);
@@ -770,6 +775,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       reading_time: mouseData.at(-1).t,
       start_button: [startButtonX, startButtonY],
       stop_button: [stopButtonX, stopButtonY],
+      pixel_ratio: trial.pixel_ratio ?? 1,
     };
     return trial_data;
   }
