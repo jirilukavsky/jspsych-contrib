@@ -104,7 +104,10 @@ const info = <const>{
       type: ParameterType.STRING,
       default: "black",
     },
-    /** Vertical distance between text baselines in pixels. */
+    /** Vertical distance between text baselines in pixels.
+     * Negative values are possible and result in reversed line order
+     * (the first line is on the bottom, the following lines above it).
+     */
     line_height: {
       type: ParameterType.INT,
       default: 32,
@@ -180,6 +183,14 @@ const info = <const>{
     pixel_ratio: {
       type: ParameterType.FLOAT,
       default: null,
+    },
+    /** Show the cursor during reading.
+     * The default is hiding cursor ("never"). Potentially, you can show the cursor ("always") or
+     * make it visible, when the mouse button is pressed ("mouse"). */
+    show_cursor: {
+      type: ParameterType.SELECT,
+      options: ["never", "always", "mouse"],
+      default: "never",
     },
   },
   data: {
@@ -282,7 +293,9 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     let activeButtonY = -1;
     let activeButtonRadius = buttonRadius;
     let waitingForStart = true;
-    const hideCursor = true;
+    const hideCursorWhenMouseUp = trial.show_cursor !== "always";
+    const hideCursorWhenMouseDown = trial.show_cursor === "never";
+    console.log(`Hideup: ${hideCursorWhenMouseUp} Hidedn: ${hideCursorWhenMouseDown}`);
     // other data
     let frameRequestID: number;
     let mouseData: MouseSample[] = [];
@@ -500,6 +513,23 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       activeButtonY = stopButtonY;
       activeButtonRadius = buttonRadius;
     }
+    function startClicked(mx: number, my: number) {
+      lastX = Math.round(mx);
+      lastY = Math.round(my);
+      waitingForStart = false;
+      redraw = true;
+      startTime = performance.now();
+      logMouseEvent(lastX, lastY, 0);
+      if (hideCursorWhenMouseDown) {
+        canvasShown.style.cursor = "none";
+      }
+      activateStopButton();
+    }
+    function stopClicked(mx: number, my: number) {
+      logMouseEvent(Math.round(mx), Math.round(my), performance.now() - startTime);
+      endTrial();
+    }
+
     function logMouseEvent(x: number, y: number, timestamp: number) {
       let eventRecord = { x: x, y: y, t: timestamp };
       mouseData.push(eventRecord);
@@ -517,6 +547,9 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       let e = canvasMousePos(event, canvasShown, pixelRatio);
       let cx = Math.round(e.x),
         cy = Math.round(e.y);
+      const mouseIsPressed = event.buttons & 1;
+      const shouldBeHidden =
+        (mouseIsPressed && hideCursorWhenMouseDown) || (!mouseIsPressed && hideCursorWhenMouseUp);
       if (cx == lastX && cy == lastY) {
         // no move after rounding coordinates
         return;
@@ -539,8 +572,9 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       lastX = cx;
       lastY = cy;
 
-      if (!waitingForStart && hideCursor) {
+      if (!waitingForStart && shouldBeHidden) {
         // check button distance for cursor hiding
+        // and only show it when close to the buttons
         let dx = cx - activeButtonX;
         let dy = cy - activeButtonY;
         let dd = Math.sqrt(dx * dx + dy * dy);
@@ -551,6 +585,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
         }
       }
     }
+
     function onMouseDown(event: MouseEvent) {
       if (event.button !== 0) return; // left button only
       let e = canvasMousePos(event, canvasShown, pixelRatio);
@@ -560,22 +595,26 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       let clicked = dd < activeButtonRadius;
       if (clicked) {
         if (waitingForStart) {
-          // start was clicked
-          lastX = Math.round(e.x);
-          lastY = Math.round(e.y);
-          waitingForStart = false;
-          redraw = true;
-          startTime = performance.now();
-          logMouseEvent(lastX, lastY, 0);
-          if (hideCursor) {
-            canvasShown.style.cursor = "none";
-          }
-          activateStopButton();
+          // the person clicked "start"
+          startClicked(e.x, e.y);
+          return;
         } else {
           // already collecting data, stop clicked
-          logMouseEvent(Math.round(e.x), Math.round(e.y), performance.now() - startTime);
-          endTrial();
+          stopClicked(e.x, e.y);
+          return;
         }
+      }
+      if (!waitingForStart && hideCursorWhenMouseDown) {
+        canvasShown.style.cursor = "none";
+      } else {
+        canvasShown.style.cursor = "pointer";
+      }
+    }
+    function onMouseUp(event_: MouseEvent) {
+      if (!waitingForStart && hideCursorWhenMouseUp) {
+        canvasShown.style.cursor = "none";
+      } else {
+        canvasShown.style.cursor = "pointer";
       }
     }
     function preventContextMenu(event: Event) {
@@ -596,6 +635,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       animateMouseMotion();
       document.addEventListener("mousemove", onMove, false);
       document.addEventListener("mousedown", onMouseDown, false);
+      document.addEventListener("mouseup", onMouseUp, false);
       canvasShown.addEventListener("contextmenu", preventContextMenu, false);
     };
 
@@ -626,6 +666,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       window.cancelAnimationFrame(frameRequestID);
       document.removeEventListener("mousemove", onMove, false);
       document.removeEventListener("mousedown", onMouseDown, false);
+      document.removeEventListener("mousedown", onMouseUp, false);
       canvasShown.removeEventListener("contextmenu", preventContextMenu, false);
       display_element.innerHTML = "";
 
@@ -687,20 +728,43 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
   }
 
   private validateTrial(trial: TrialType<Info>) {
+    // numberic values
+    if (trial.aperture_width <= 0) {
+      throw new Error("The aperture_width must be positive.");
+    }
+    if (trial.aperture_height !== null && trial.aperture_height <= 0) {
+      throw new Error("The aperture_height must be positive or null.");
+    }
+    if (trial.canvas_size.length != 2) {
+      throw new Error("The canvas_size must have two elements: [height, width]");
+    }
+    if (trial.canvas_size[0] <= 0 || trial.canvas_size[1] <= 0) {
+      throw new Error("The canvas_size values must be positive.");
+    }
+    if (trial.button_size <= 0) {
+      throw new Error("The button_size must be positive.");
+    }
+    if (trial.pixel_ratio !== null && trial.pixel_ratio <= 0) {
+      throw new Error("The pixel_ratio must be positive or null.");
+    }
+    if (!(trial.line_height > 0)) {
+      throw new Error("The line_height must be positive.");
+    }
+    if (trial.text_blur < 0) {
+      throw new Error("The text_blur cannot be negative.");
+    }
     if (trial.aperture_blur < 0) {
       throw new Error("The aperture_blur cannot be negative.");
     }
+    // text content
     if (trial.text_lines.length == 0) {
       throw new Error("The text_lines cannot be empty array.");
     }
     if (trial.text_lines[0].length == 0) {
-      throw new Error("The text_lines values cannot be empty text.");
+      throw new Error("The first line of text_lines must contain at least one word.");
     }
     if (trial.text_lines.at(-1).trim().length === 0) {
       throw new Error("The last line of text_lines must contain at least one word.");
-    }
-    if (trial.canvas_size.length != 2) {
-      throw new Error("The canvas_size must have two elements: [height, width]");
     }
     if (trial.button_offset.length != 2 && trial.button_offset.length != 4) {
       throw new Error("The button_offset should have 2 or 4 elements.");
