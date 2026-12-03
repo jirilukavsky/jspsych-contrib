@@ -679,7 +679,10 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       this.simulateDataOnly(trial, simulation_options);
     }
     if (simulation_mode == "visual") {
-      //this.simulate_visual(trial, simulation_options, load_callback);
+      // the plugin should default to "data-only" mode when "visual" mode is requested
+      load_callback();
+      this.simulateDataOnly(trial, simulation_options);
+      // this.simulateVisual(trial, simulation_options, load_callback);
     }
   }
 
@@ -779,7 +782,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       reading_time: mouseData.at(-1).t,
       start_button: [startButtonX, startButtonY],
       stop_button: [stopButtonX, stopButtonY],
-      pixel_ratio: trial.pixel_ratio ?? 1,
+      pixel_ratio: trial.pixel_ratio ?? window.devicePixelRatio ?? 1,
     };
     return trial_data;
   }
