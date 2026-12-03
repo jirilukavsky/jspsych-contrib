@@ -747,9 +747,6 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     if (trial.pixel_ratio !== null && trial.pixel_ratio <= 0) {
       throw new Error("The pixel_ratio must be positive or null.");
     }
-    if (!(trial.line_height > 0)) {
-      throw new Error("The line_height must be positive.");
-    }
     if (trial.text_blur < 0) {
       throw new Error("The text_blur cannot be negative.");
     }
