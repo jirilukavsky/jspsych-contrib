@@ -1,6 +1,6 @@
 # plugin-mouse-reading
 
-This plugin provides a single mouse tracking trial for reading experiments. 
+This plugin provides a single mouse-tracking trial for reading experiments. 
 The plugin renders a plain text on a HTML canvas element. The trial starts with a small circular start button. 
 When clicked, the start button disappears and text appears next to it (a single line or multiple lines). 
 The text is blurred and only the parts in the vicinity of mouse cursor (so called aperture) are rendered normally. 
