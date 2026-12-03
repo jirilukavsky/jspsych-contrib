@@ -80,10 +80,23 @@ import MouseReading from "@jspsych-contrib/plugin-mouse-reading";
 
 ## Examples
 
-### Title of Example
-
 ```javascript
 var trial = {
-  type: jsPsychMouseReading
-}
+  type: jsPsychMouseReading,
+  text_lines: ["The quick brown fox"],
+  
+  aperture_shape: "roundrectangular",
+  aperture_width: 60,
+  aperture_height: 30,
+  aperture_blur: 2, 
+
+  text_offset: [50, 50],
+  button_offset: [30, 10],
+  button_size: 20,
+  
+  font_family: "Times New Roman",
+  font_size: "28px",
+  font_colour: "black",
+  canvas_colour: "#EEEEEE",
+};
 ```
