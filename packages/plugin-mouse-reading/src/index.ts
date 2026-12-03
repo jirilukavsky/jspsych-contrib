@@ -167,7 +167,7 @@ const info = <const>{
     },
     /** The canvas or background colour shown within the aperture.
      * The default value (null) represents canvas_colour.
-     * In this case the aperture differs onlůy in the blur level, not in colour.
+     * In this case the aperture differs only in the blur level, not in colour.
      */
     aperture_colour: {
       type: ParameterType.STRING,
@@ -234,7 +234,7 @@ type Info = typeof info;
  * Mouse tracking for reading experiments
  *
  * @author Jiri Lukavsky
- * @see {@link https://github.com/jspsych/jspsych-contrib/packages/plugin-mouse-reading/README.md}}
+ * @see {@link https://github.com/jspsych/jspsych-contrib/packages/plugin-mouse-reading/README.md}
  */
 class MouseReadingPlugin implements JsPsychPlugin<Info> {
   static info = info;
@@ -586,9 +586,6 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     const begin = () => {
       wordBoxes = this.measureText(ctxShown, trial);
       const lastWord = wordBoxes.flat().at(-1);
-      if (!lastWord) {
-        throw new Error("The last line of text_lines must contain at least one word.");
-      }
       const buttonPositions = computeButtonPositions(wordBoxes, trial);
       [startButtonX, startButtonY] = buttonPositions.start;
       [stopButtonX, stopButtonY] = buttonPositions.stop;
@@ -705,6 +702,12 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     }
     if (trial.button_offset.length != 2 && trial.button_offset.length != 4) {
       throw new Error("The button_offset should have 2 or 4 elements.");
+    }
+    const shapes = info.parameters.aperture_shape.options as readonly string[];
+    if (!shapes.includes(trial.aperture_shape)) {
+      throw new Error(
+        `Invalid aperture_shape "${trial.aperture_shape}". Use one of: ${shapes.join(", ")}.`
+      );
     }
   }
   private create_simulated_mouse_data(

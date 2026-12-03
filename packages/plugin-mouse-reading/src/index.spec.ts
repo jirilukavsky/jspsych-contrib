@@ -100,6 +100,44 @@ describe("mouse-reading pixel ratio", () => {
   });
 });
 
+describe("mouse-reading parameter validation", () => {
+  // validateTrial runs first in trial() and simulate(), so it is exercised directly here:
+  // errors thrown inside a running jsPsych timeline do not reject startTimeline().
+  const validate = (overrides: Record<string, unknown>) => {
+    const defaults = Object.fromEntries(
+      Object.entries(jsPsychMouseReading.info.parameters).map(([k, v]) => [k, (v as any).default])
+    );
+    const trial = { ...defaults, text_lines: ["Some text"], ...overrides };
+    (new jsPsychMouseReading({} as any) as any).validateTrial(trial);
+  };
+
+  test.each([[[10]], [[10, 10, 10]], [[10, 10, 10, 10, 10]], [[]]])(
+    "rejects button_offset %j",
+    (button_offset) => {
+      expect(() => validate({ button_offset })).toThrow(
+        "button_offset should have 2 or 4 elements"
+      );
+    }
+  );
+
+  test.each([[[10, 10]], [[10, 10, 20, 20]]])("accepts button_offset %j", (button_offset) => {
+    expect(() => validate({ button_offset })).not.toThrow();
+  });
+
+  test("rejects an unknown aperture_shape", () => {
+    expect(() => validate({ aperture_shape: "triangle" })).toThrow(
+      'Invalid aperture_shape "triangle"'
+    );
+  });
+
+  test.each(["circular", "rectangular", "roundrectangular", "elliptical"])(
+    "accepts aperture_shape %s",
+    (aperture_shape) => {
+      expect(() => validate({ aperture_shape })).not.toThrow();
+    }
+  );
+});
+
 describe("mouse-reading simulation", () => {
   test("data mode works", async () => {
     const { expectFinished, getData } = await simulateTimeline(
