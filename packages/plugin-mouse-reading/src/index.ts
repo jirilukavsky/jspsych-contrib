@@ -585,7 +585,6 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     // start trial
     const begin = () => {
       wordBoxes = this.measureText(ctxShown, trial);
-      const lastWord = wordBoxes.flat().at(-1);
       const buttonPositions = computeButtonPositions(wordBoxes, trial);
       [startButtonX, startButtonY] = buttonPositions.start;
       [stopButtonX, stopButtonY] = buttonPositions.stop;
@@ -745,7 +744,6 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
 
     const wordBoxes = this.measureText(canvas.getContext("2d"), trial);
     // buttons
-    const lastWord = wordBoxes.at(-1)?.at(-1);
     const buttonPositions = computeButtonPositions(wordBoxes, trial);
     const [startButtonX, startButtonY] = buttonPositions.start;
     const [stopButtonX, stopButtonY] = buttonPositions.stop;

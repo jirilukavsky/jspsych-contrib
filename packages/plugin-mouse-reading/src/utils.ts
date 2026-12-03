@@ -208,10 +208,18 @@ export function createSimulatedMouseDataAlongLine(
   // samples strictly before the end, spaced dt apart
   for (let i = 0; i * dt < duration; i++) {
     const f = (i * dt) / duration; // fraction of the way, 0 <= f < 1
-    points.push({ x: x1 + (x2 - x1) * f, y: y1 + (y2 - y1) * f, t: startTime + i * dt });
+    points.push({
+      x: Math.round(x1 + (x2 - x1) * f),
+      y: Math.round(y1 + (y2 - y1) * f),
+      t: Math.round(startTime + i * dt),
+    });
   }
   // the last point is always the exact end point
-  points.push({ x: x2, y: y2, t: startTime + duration });
+  points.push({
+    x: Math.round(x2),
+    y: Math.round(y2),
+    t: Math.round(startTime + duration),
+  });
   return points;
 }
 
