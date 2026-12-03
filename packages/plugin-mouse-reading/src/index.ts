@@ -328,7 +328,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     for (const ctx of [ctxBlur, ctxSharp, ctxMask])
       ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
 
-    function draw_text(ctx: CanvasRenderingContext2D): void {
+    function drawText(ctx: CanvasRenderingContext2D): void {
       const lineHeight = trial.line_height;
       const lines = trial.text_lines as string[];
       let x = trial.text_offset[0];
@@ -345,7 +345,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       }
     }
 
-    function draw_target(
+    function drawTarget(
       ctx: CanvasRenderingContext2D,
       cx: number,
       cy: number,
@@ -394,17 +394,17 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       ctxBlur.fillStyle = canvasColour;
       ctxBlur.fillRect(0, 0, canvasWidth, canvasHeight);
       ctxBlur.filter = `blur(${textBlur * pixelRatio}px)`;
-      draw_text(ctxBlur);
+      drawText(ctxBlur);
       // the stop button is also blurred
-      draw_target(ctxBlur, stopButtonX, stopButtonY, buttonRadius, "darkred");
+      drawTarget(ctxBlur, stopButtonX, stopButtonY, buttonRadius, "darkred");
       ctxBlur.filter = "none";
 
       // draw text sharp
       ctxSharp.globalCompositeOperation = "source-over";
       ctxSharp.fillStyle = apertureColour;
       ctxSharp.fillRect(0, 0, canvasWidth, canvasHeight);
-      draw_text(ctxSharp);
-      draw_target(ctxSharp, stopButtonX, stopButtonY, buttonRadius, "darkred");
+      drawText(ctxSharp);
+      drawTarget(ctxSharp, stopButtonX, stopButtonY, buttonRadius, "darkred");
       if (showSegmentation) {
         drawWordBoxes(ctxSharp);
       }
@@ -471,7 +471,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
           if (waitingForStart) {
             ctxShown.save();
             ctxShown.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-            draw_target(ctxShown, startButtonX, startButtonY, buttonRadius, "green");
+            drawTarget(ctxShown, startButtonX, startButtonY, buttonRadius, "green");
             ctxShown.restore();
           } else {
             ctxShown.drawImage(ctxBlur.canvas, 0, 0);
@@ -574,7 +574,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
         } else {
           // already collecting data, stop clicked
           logMouseEvent(Math.round(e.x), Math.round(e.y), performance.now() - startTime);
-          end_trial();
+          endTrial();
         }
       }
     }
@@ -610,7 +610,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     // only function definitions are below
 
     // function to end trial when it is time
-    function end_trial(): void {
+    function endTrial(): void {
       let stopTime = performance.now();
       // data saving
       let trial_data = {
@@ -677,7 +677,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     this.validateTrial(trial);
     if (simulation_mode == "data-only") {
       load_callback();
-      this.simulate_data_only(trial, simulation_options);
+      this.simulateDataOnly(trial, simulation_options);
     }
     if (simulation_mode == "visual") {
       //this.simulate_visual(trial, simulation_options, load_callback);
@@ -710,7 +710,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
       );
     }
   }
-  private create_simulated_mouse_data(
+  private createSimulatedMouseData(
     px: number[],
     py: number[],
     speed: number,
@@ -738,7 +738,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     }
     return data;
   }
-  private create_simulation_data(trial: TrialType<Info>, simulation_options) {
+  private createSimulationData(trial: TrialType<Info>, simulation_options) {
     const canvas = document.createElement("canvas");
     canvas.height = trial.canvas_size[0];
     canvas.width = trial.canvas_size[1];
@@ -771,7 +771,7 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     const speed = simulation_options.speed ?? 200;
     // frame rate in number of samples per second
     const framerate = simulation_options.framerate ?? 20;
-    const mouseData = this.create_simulated_mouse_data(pointsX, pointsY, speed, framerate);
+    const mouseData = this.createSimulatedMouseData(pointsX, pointsY, speed, framerate);
 
     let trial_data = {
       word_boxes: wordBoxes,
@@ -785,9 +785,9 @@ class MouseReadingPlugin implements JsPsychPlugin<Info> {
     };
     return trial_data;
   }
-  private async simulate_data_only(trial: TrialType<Info>, simulation_options) {
+  private async simulateDataOnly(trial: TrialType<Info>, simulation_options) {
     await waitForFont(textFontFromProperties(trial), trial.text_lines.join(" "));
-    const data = this.create_simulation_data(trial, simulation_options);
+    const data = this.createSimulationData(trial, simulation_options);
 
     this.jsPsych.finishTrial(data);
   }
